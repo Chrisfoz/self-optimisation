@@ -19,5 +19,9 @@ export function renderSweepWorkflow(template, answers) {
     const value = envKey === 'GOOGLE_API_KEY' ? 'secrets.GOOGLE_API_KEY || secrets.GEMINI_API_KEY' : 'secrets.' + envKey;
     return '          ' + envKey + ': ${{ ' + value + ' }}';
   });
-  return template.replace('{{HARNESS_CHECKOUT}}', checkout).replaceAll('{{HARNESS_DIR}}', shared ? '../engine/harness' : './harness').replace('{{KEYS}}', keys.join('\n'));
+  const flags = requiredProviders(answers).map(({envKey}) => {
+    const test = envKey === 'GOOGLE_API_KEY' ? "secrets.GOOGLE_API_KEY != '' || secrets.GEMINI_API_KEY != ''" : "secrets." + envKey + " != ''";
+    return '          PRESENT_' + envKey + ': ${{ ' + test + ' }}';
+  });
+  return template.replace('{{KEY_FLAGS}}', flags.join('\n')).replace('{{HARNESS_CHECKOUT}}', checkout).replaceAll('{{HARNESS_DIR}}', shared ? '../engine/harness' : './harness').replace('{{KEYS}}', keys.join('\n'));
 }
