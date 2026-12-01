@@ -285,3 +285,9 @@ never intended.
 | What happened when the model calls were real — four generations on two projects, the records as written, and the seven harness defects they found | [`docs/campaigns/`](docs/campaigns/) |
 | How to compare two ways of running the harness — context strategy, memory, retrieval — on the same tasks before changing a default | [`docs/Replay-Bench.md`](docs/Replay-Bench.md) |
 | The end-to-end test plan and its results — project selection, all nine labs, a nine-model generation, repair and refine, the curiosity mechanisms — run against a loopback stand-in for the labs, and what still needs real keys | [`docs/Harness-E2E-Test-Plan-2026-09.md`](docs/Harness-E2E-Test-Plan-2026-09.md) |
+
+### Monthly improvements and frontier sweeps (0.5.0)
+
+Option A uses the project's monthly release detector and existing approval policy. Option B is **Actions → Comprehensive sweep → Run workflow** on the default branch. Name a model served by a configured lab, optionally enter a focus, and choose 1–12 improvements (default 8). The planner ranks tasks and records dependencies. Each eligible item goes through the existing implementation, reviewer and project-test loop. The project budget applies per generation; a sweep can fund one planning call plus up to the selected number of generations.
+
+The sweep opens a human-reviewed PR, with a draft when the combined guard or test suite fails. The response, deferred ideas, open questions, pipeline notes and outcomes live under `docs/sweeps/<run>-<attempt>/`. The next sweep reads the latest merged record alongside the project's normal lessons and themes. Run artifacts preserve evidence if publishing the PR fails. Enable “Allow GitHub Actions to create and approve pull requests” in repository settings for the workflow token to open its PR.

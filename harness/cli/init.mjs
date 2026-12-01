@@ -72,6 +72,7 @@ import readline from 'node:readline/promises';
 import { parseEnv } from 'node:util';
 import '../providers/index.mjs';
 import { getProvider, registeredProviders, resolveProvider } from '../lib/llm-provider.mjs';
+import { renderSweepWorkflow } from '../lib/sweep-workflow.mjs';
 import { renderAdapterYaml, renderWorkflowTemplate, renderCallerWorkflow, renderDetectorWorkflow, renderReadme, renderChecklist, buildAdapterObject, answersFromAdapter, requiredProviders } from '../lib/scaffold.mjs';
 import { harnessVersion, checkUpgrade } from '../lib/version.mjs';
 import { describeSeats } from '../lib/seats.mjs';
@@ -530,6 +531,8 @@ function writeFiles(answers) {
 
   writeIfAbsentOrForced('project-adapter.yml', renderAdapterYaml(answers), 'project-adapter.yml');
   writeIfAbsentOrForced('.github/workflows/self-improve.yml', workflow, 'the generated workflow');
+  const sweepTemplate = fs.readFileSync(path.join(harnessDir, '../templates/sweep.yml.tmpl'), 'utf8');
+  writeIfAbsentOrForced('.github/workflows/frontier-sweep.yml', renderSweepWorkflow(sweepTemplate, answers), 'the manual frontier sweep');
 
   const agentBriefTemplate = fs.readFileSync(path.join(harnessDir, '../templates/agent-brief.md.tmpl'), 'utf8');
   writeIfAbsentOrForced(answers.agentBriefPath, agentBriefTemplate, 'the agent brief');
@@ -593,6 +596,8 @@ async function fromAdapter() {
     console.log('      Update harness.shared in the adapter to match, so the record says what runs.\n');
   }
   writeIfAbsentOrForced('.github/workflows/self-improve.yml', workflow, 'the generated workflow');
+  const sweepTemplate = fs.readFileSync(path.join(harnessDir, '../templates/sweep.yml.tmpl'), 'utf8');
+  writeIfAbsentOrForced('.github/workflows/frontier-sweep.yml', renderSweepWorkflow(sweepTemplate, answers), 'the manual frontier sweep');
   writeIfAbsentOrForced('SELF-IMPROVE-README.md', renderReadme(answers), 'the install README');
   writeChecklist(answers);
 

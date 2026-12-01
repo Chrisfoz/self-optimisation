@@ -1,0 +1,86 @@
+name: Comprehensive sweep
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'Frontier model ID, optionally lab:model'
+        required: true
+        type: string
+      max_improvements:
+        description: 'Maximum improvements (1–12)'
+        type: number
+        default: 8
+      focus:
+        description: 'Optional area to investigate'
+        type: string
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: self-improvement-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  sweep:
+    if: github.ref_name == github.event.repository.default_branch && vars.SELF_IMPROVE_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: project
+          persist-credentials: false
+{{HARNESS_CHECKOUT}}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Prepare and test the baseline
+        env:
+          HARNESS: {{HARNESS_DIR}}
+        run: |
+          node "$HARNESS/scripts/workflow-config.mjs"
+          node "$HARNESS/scripts/run-project-commands.mjs" setup
+          node "$HARNESS/scripts/run-project-commands.mjs" test
+          git config user.name 'Self-Improvement Bot'
+          git config user.email 'self-improvement-bot@github-actions.local'
+          git switch -c "agent/sweep-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Plan, review and test each improvement
+        env:
+          HARNESS: {{HARNESS_DIR}}
+          SWEEP_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          SWEEP_LIMIT: ${{ inputs.max_improvements }}
+          SWEEP_FOCUS: ${{ inputs.focus }}
+          SWEEP_MODEL: ${{ inputs.model }}
+{{KEYS}}
+        run: node "$HARNESS/scripts/frontier-sweep.mjs"
+      - name: Verify the combined branch
+        id: checks
+        continue-on-error: true
+        env:
+          HARNESS: {{HARNESS_DIR}}
+          BASE: ${{ github.sha }}
+        run: |
+          node "$HARNESS/scripts/check-guarded-paths.mjs" "$BASE"
+          node "$HARNESS/scripts/run-project-commands.mjs" test
+      - name: Open review PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+          CHECKS: ${{ steps.checks.outcome }}
+        run: |
+          gh auth setup-git
+          branch=$(git branch --show-current)
+          git push origin "HEAD:refs/heads/$branch"
+          args=()
+          if [[ "$CHECKS" != success ]]; then args+=(--draft); fi
+          gh pr create --base "$BASE" --head "$branch" "${args[@]}" --title "Comprehensive sweep $GITHUB_RUN_ID" --body "See docs/sweeps/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/sweep.json for ranked changes, outcomes and open questions. Combined gates: $CHECKS. Human review required." >> "$GITHUB_STEP_SUMMARY"
+          test "$CHECKS" = success
+      - name: Preserve sweep evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sweep-${{ github.run_id }}-${{ github.run_attempt }}
+          path: project/docs/sweeps/${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: ignore

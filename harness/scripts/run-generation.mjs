@@ -87,7 +87,7 @@ const run = runIdentity();
 // two runs were handed the same number, and the second would silently
 // replace the first's history — so stop, before anything is spent.
 {
-  const existing = path.join(repoRoot, contextConfig(adapter).generationsDir || 'docs/generations', `gen-${genNumber}`, 'attempts.json');
+  const existing = path.join(repoRoot, process.env.SWEEP_RECORD_DIR || contextConfig(adapter).generationsDir || 'docs/generations', `gen-${genNumber}`, 'attempts.json');
   if (fs.existsSync(existing) && process.env.ALLOW_RECORD_OVERWRITE !== 'true') {
     console.error(`Generation ${genNumber} already has a record at ${path.relative(repoRoot, existing)}. Refusing to overwrite it — take the next number (unset GEN_NUMBER), or set ALLOW_RECORD_OVERWRITE=true if you really mean to replace it.`);
     setOutput('has-changes', 'false');
@@ -152,7 +152,7 @@ const readRequired = (relative, what) => {
 const agentBrief = readRequired(briefs.agentBriefPath, 'agent brief');
 const reviewerBrief = readRequired(briefs.reviewerBriefPath, 'reviewer brief');
 
-const generationsDir = assembled.generationsDir;
+const generationsDir = process.env.SWEEP_RECORD_DIR || assembled.generationsDir;
 
 // The implement seat: the env override, else a rotating model that EARNED
 // it (roles.promotion — a model whose own edits were approved and kept N
@@ -362,7 +362,7 @@ try {
       repoRoot,
       genNumber,
       generationsDir,
-      agentBrief,
+      agentBrief: process.env.SWEEP_TASK ? agentBrief + '\nFor this sweep item, propose and implement only this task within the project constraints: ' + process.env.SWEEP_TASK : agentBrief,
       reviewerBrief,
       editableFiles,
       allowlist,
