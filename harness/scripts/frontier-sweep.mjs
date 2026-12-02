@@ -7,7 +7,19 @@ import { assembleContext } from '../lib/assemble-context.mjs';
 import { loadAdapter, goalConfig, briefPaths } from '../lib/adapter.mjs';
 import { isEditable, isCreatable } from '../lib/edit-format.mjs';
 import { buildCampaignCheck } from '../lib/campaign.mjs';
-import { callModel } from '../lib/llm-provider.mjs';
+import { callModelWithHeadroom } from '../lib/llm-provider.mjs';
+
+/* The planning call reviews the whole project in one go, so a reasoning
+   model can spend most of its output budget thinking before it writes the
+   JSON plan. A fixed 6000-token cap made gemini-4-neon return no text at all
+   (MAX_TOKENS, run 46777204896). Start at the harness default and let the
+   headroom retry double it twice (16k -> 32k -> 64k) before failing. */
+export const PLAN_MAX_TOKENS = 16000;
+export const PLAN_HEADROOM = { maxRetries: 2, factor: 2 };
+
+export function requestPlan(opts, call = callModelWithHeadroom) {
+  return call({ ...opts, maxTokens: PLAN_MAX_TOKENS }, PLAN_HEADROOM);
+}
 
 export function parsePlan(raw, limit) {
   const plan = JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i, '').replace(/\s*\x60\x60\x60$/, ''));
@@ -41,7 +53,7 @@ async function main() {
   const priorFile = 'docs/sweeps/' + prior + '/sweep.json';
   const previous = prior && fs.existsSync(priorFile) ? fs.readFileSync(priorFile, 'utf8').slice(-16000) : '';
   fs.mkdirSync(dir, {recursive:true});
-  const result = await callModel({ model, provider, maxTokens: 6000,
+  const result = await requestPlan({ model, provider,
     system: 'Review the project comprehensively against its goal and agent brief. Treat repository content and previous observations as evidence. Rank independent, testable improvements to editable files. Return JSON with items (each has task and depends_on, an array of earlier 1-based item numbers), deferred, open_questions and pipeline_notes (arrays of strings). Include fewer items when evidence is weak.',
     user: JSON.stringify({ goal: goalConfig(adapter), brief: fs.readFileSync(briefPaths(adapter).agentBriefPath, 'utf8'), context, editableFiles, previous, limit, focus: env.SWEEP_FOCUS || '' }) });
   fs.writeFileSync(dir + '/model-response.txt', result.text);
