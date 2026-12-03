@@ -20,7 +20,7 @@ test('plans with room for hidden reasoning and retries a no-text answer', async 
 test('the chair plans; the pinned implementer works each item unless told otherwise', async () => {
   const { itemWorker } = await import('../../harness/scripts/frontier-sweep.mjs');
   const roles = { implementModel: 'claude-opus-5-5', implementProvider: null };
-  assert.deepEqual(itemWorker({ chair: 'gemini-4-neon', chairProvider: 'google', roles, chairImplements: false }), { id: 'claude-opus-5-5', provider: '' });
-  assert.deepEqual(itemWorker({ chair: 'gemini-4-neon', chairProvider: 'google', roles, chairImplements: true }), { id: 'gemini-4-neon', provider: 'google' });
+  assert.deepEqual(itemWorker({ chair: 'gemini-4-neon', chairProvider: 'google', roles, chairImplements: false }), { id: 'claude-opus-5-5', provider: '', env: {} });
+  assert.deepEqual(itemWorker({ chair: 'gemini-4-neon', chairProvider: 'google', roles, chairImplements: true }), { id: 'gemini-4-neon', provider: 'google', env: { ACCEPT_SUGGESTER_EDITS: 'true' } });
   assert.equal(itemWorker({ chair: 'gemini-4-neon', roles: {}, chairImplements: false }).id, 'claude-opus-5');
 });
