@@ -1302,3 +1302,19 @@ test('looksLikeProposal: one field or edit blocks is enough; canned text is not'
   assert.equal(looksLikeProposal(MOCK_REPLY), false);
   assert.equal(looksLikeProposal('x', { edits: [{}], creates: [] }), true);
 });
+
+test('runGeneration: accept_suggester_edits false — the pinned implementer writes the change, not the suggester', async (t) => {
+  const repoRoot = tempRepo();
+  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(repoRoot, 'index.html'), 'original content');
+  let implementCalls = 0;
+  const call = async ({ model }) => {
+    if (model === 'suggest-model') return { text: suggestionWithDirectEdits(), truncated: false, provider: 'anthropic', sentImages: 0 };
+    if (model === 'implement-model') { implementCalls += 1; return { text: VALID_IMPLEMENTATION, truncated: false }; }
+    if (model === 'review-model') return { text: 'VERDICT: APPROVED\n\nEND OF REVIEW' };
+    throw new Error('unexpected call: ' + model);
+  };
+  const result = await runGeneration(baseConfig(repoRoot, { acceptSuggesterEdits: false }), { call });
+  assert.equal(implementCalls, 1);
+  assert.equal(result.selfImplemented, false);
+});

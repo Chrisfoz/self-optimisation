@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import '../providers/index.mjs';
 import { assembleContext } from '../lib/assemble-context.mjs';
-import { loadAdapter, goalConfig, briefPaths } from '../lib/adapter.mjs';
+import { loadAdapter, goalConfig, briefPaths, rolesConfig } from '../lib/adapter.mjs';
 import { isEditable, isCreatable } from '../lib/edit-format.mjs';
 import { buildCampaignCheck } from '../lib/campaign.mjs';
 import { callModelWithHeadroom } from '../lib/llm-provider.mjs';
@@ -19,6 +19,17 @@ export const PLAN_HEADROOM = { maxRetries: 2, factor: 2 };
 
 export function requestPlan(opts, call = callModelWithHeadroom) {
   return call({ ...opts, maxTokens: PLAN_MAX_TOKENS }, PLAN_HEADROOM);
+}
+
+/* Who works each planned item. The chosen sweep model is the CHAIR: it
+   plans, once. Each item is then suggested and implemented by the project's
+   pinned implementer and reviewed by its pinned reviewer, so a sweep chaired
+   by another lab costs that lab one planning call, not a full-context call
+   per item. SWEEP_CHAIR_IMPLEMENTS=true restores 0.5.1 behaviour (the chair
+   also suggests and writes each item). */
+export function itemWorker({ chair, chairProvider, roles, chairImplements }) {
+  if (chairImplements) return { id: chair, provider: chairProvider || '' };
+  return { id: roles.implementModel || 'claude-opus-5', provider: roles.implementProvider || '' };
 }
 
 export function parsePlan(raw, limit) {
@@ -59,8 +70,11 @@ async function main() {
   fs.writeFileSync(dir + '/model-response.txt', result.text);
   if (result.truncated) throw Error('Truncated plan');
   const plan = parsePlan(result.text, limit);
+  const roles = rolesConfig(adapter);
+  const worker = itemWorker({ chair: model, chairProvider: provider, roles, chairImplements: env.SWEEP_CHAIR_IMPLEMENTS === 'true' });
+  console.error('🪑 Sweep chair (plans): ' + model + ' · items suggested and implemented by ' + worker.id + ' · reviewed by ' + (roles.reviewModel || 'claude-opus-5'));
   const outcomes = [];
-  const save = () => fs.writeFileSync(dir + '/sweep.json', JSON.stringify({ model, provider, ...plan, outcomes }, null, 2) + '\n');
+  const save = () => fs.writeFileSync(dir + '/sweep.json', JSON.stringify({ model, provider, chair: model, itemModel: worker.id, ...plan, outcomes }, null, 2) + '\n');
   save();
   git('add', '--', dir);
   git('commit', '-qm', 'Record frontier review and open questions');
@@ -70,7 +84,7 @@ async function main() {
     if (item.depends_on.every(n => outcomes[n - 1] === 'approved')) {
       const number = String(index + 1).padStart(3, '0');
       const proc = spawnSync(process.execPath, [runner], {stdio:'inherit', env:{...env,
-        GITHUB_OUTPUT:'', SUGGEST_MODEL:model, SUGGEST_PROVIDER:provider, GEN_NUMBER:number,
+        GITHUB_OUTPUT:'', SUGGEST_MODEL:worker.id, SUGGEST_PROVIDER:worker.provider, GEN_NUMBER:number,
         SWEEP_RECORD_DIR:dir, SWEEP_TASK:item.task, SCOPE:'focused', CAMPAIGN:'true', MAX_ATTEMPTS:'2'}});
       outcome = proc.status === 0 ? 'approved' : 'rejected';
 

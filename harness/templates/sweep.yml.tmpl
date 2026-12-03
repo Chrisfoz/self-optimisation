@@ -5,9 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: 'Frontier model ID, optionally lab:model'
+        description: 'Chair model ID (plans the sweep), optionally lab:model'
         required: true
         type: string
+      chair_implements:
+        description: 'Also let the chair suggest and write each item (otherwise the pinned implementer does)'
+        type: boolean
+        default: false
       max_improvements:
         description: 'Maximum improvements (1–12)'
         type: number
@@ -67,6 +71,7 @@ jobs:
           SWEEP_LIMIT: ${{ inputs.max_improvements }}
           SWEEP_FOCUS: ${{ inputs.focus }}
           SWEEP_MODEL: ${{ inputs.model }}
+          SWEEP_CHAIR_IMPLEMENTS: ${{ inputs.chair_implements }}
 {{KEYS}}
         run: node "$HARNESS/scripts/frontier-sweep.mjs"
       - name: Verify the combined branch

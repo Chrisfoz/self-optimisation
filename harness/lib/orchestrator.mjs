@@ -1187,6 +1187,7 @@ export function restoreSnapshot(repoRoot, snapshot, createdPaths = []) {
  * @param {string} [config.implementModel]      Default 'claude-opus-5'.
  * @param {string} [config.reviewModel]         Default 'claude-opus-5'.
  * @param {string} [config.rankModel]           Default implementModel.
+ * @param {boolean} [config.acceptSuggesterEdits] Default true. False: only the implementer writes edits.
  * @param {number} [config.maxAttempts]         Default 3.
  * @param {number} [config.suggestMaxTokens]    Default 32000.
  * @param {{scope: 'focused'|'ambitious', reason: string}} config.scope  Required
@@ -1223,6 +1224,9 @@ export async function runGeneration(config, deps = {}) {
     implementModel = 'claude-opus-5',
     reviewModel = 'claude-opus-5',
     rankModel = implementModel,
+    // False: a rotating suggester's own edit blocks are ignored and the pinned
+    // implementer writes every edit (adapter roles.implement.accept_suggester_edits).
+    acceptSuggesterEdits = true,
     maxAttempts = 3,
     suggestMaxTokens = 32000,
     implementMaxTokens = 32000,
@@ -1553,7 +1557,9 @@ export async function runGeneration(config, deps = {}) {
     let requestedFiles = null;
 
     const plan = [];
-    if (winner.directEdits) plan.push({ by: `${winner.id} (${winner.provider})`, direct: true });
+    const useDirect = winner.directEdits && (acceptSuggesterEdits || winner.id === implementModel);
+    if (winner.directEdits && !useDirect) log(`   ${winner.id} offered its own edits; ignored (roles.implement.accept_suggester_edits: false) — ${implementModel} implements`);
+    if (useDirect) plan.push({ by: `${winner.id} (${winner.provider})`, direct: true });
     for (let i = 0; i < maxAttempts; i++) plan.push({ by: implementModel, direct: false });
 
     for (const [index, step] of plan.entries()) {
