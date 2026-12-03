@@ -193,7 +193,7 @@ context:
       assert.deepEqual(rolesConfig(adapter), {
         suggestMaxTokens: 32000,
         implementMaxTokens: null,
-        implementModel: 'claude-opus-5',
+        implementModel: 'claude-opus-5', acceptSuggesterEdits: true,
         implementEffort: null,
         implementPromptCache: null,
         reviewEffort: null,
@@ -222,7 +222,7 @@ context:
 test('briefPaths, rolesConfig and contextConfig return null/empty defaults on a bare adapter', () => {
   assert.deepEqual(briefPaths(null), { agentBriefPath: null, reviewerBriefPath: null });
   assert.deepEqual(rolesConfig(null), {
-    suggestMaxTokens: null, implementMaxTokens: null, implementModel: null, implementEffort: null, implementPromptCache: null, reviewEffort: null, reviewModel: null, rankModel: null,
+    suggestMaxTokens: null, implementMaxTokens: null, implementModel: null, acceptSuggesterEdits: true, implementEffort: null, implementPromptCache: null, reviewEffort: null, reviewModel: null, rankModel: null,
     implementProvider: null, reviewProvider: null, rankProvider: null,
     maxAttempts: null, promotionThreshold: null,
   });
@@ -473,4 +473,11 @@ test('goalConfig: null with no goal, throws on a goal without a statement, caps 
   assert.equal(g.statement, 'Become X.');
   assert.equal(g.holds.length, 8);
   assert.equal(g.awayFrom[0].length, 300);
+});
+
+test('roles.implement.accept_suggester_edits defaults to true and can be turned off', async () => {
+  const { rolesConfig } = await import('../../harness/lib/adapter.mjs');
+  const { default: assert } = await import('node:assert/strict');
+  assert.equal(rolesConfig({ roles: {} }).acceptSuggesterEdits, true);
+  assert.equal(rolesConfig({ roles: { implement: { accept_suggester_edits: false } } }).acceptSuggesterEdits, false);
 });

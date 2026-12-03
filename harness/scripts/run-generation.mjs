@@ -371,6 +371,7 @@ try {
       implementModel,
       reviewModel,
       rankModel,
+      acceptSuggesterEdits: roles.acceptSuggesterEdits,
       maxAttempts,
       suggestMaxTokens,
       implementMaxTokens,

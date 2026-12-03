@@ -286,6 +286,9 @@ export function rolesConfig(adapter) {
       ? adapter.roles.implement.max_output_tokens
       : null,
     implementModel: adapter?.roles?.implement?.model ?? null,
+    // False: the suggesting model's own edit blocks are never applied; the
+    // pinned implementer writes every change. Default true.
+    acceptSuggesterEdits: adapter?.roles?.implement?.accept_suggester_edits !== false,
     // Anthropic's output_config.effort for the implement and review seats
     // (low | medium | high | xhigh | max). Null sends nothing, and the lab's
     // default applies. See providers/anthropic.mjs for why it is opt-in.
