@@ -371,7 +371,7 @@ try {
       implementModel,
       reviewModel,
       rankModel,
-      acceptSuggesterEdits: roles.acceptSuggesterEdits,
+      acceptSuggesterEdits: process.env.ACCEPT_SUGGESTER_EDITS ? process.env.ACCEPT_SUGGESTER_EDITS === 'true' : roles.acceptSuggesterEdits,
       maxAttempts,
       suggestMaxTokens,
       implementMaxTokens,

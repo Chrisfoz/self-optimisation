@@ -28,8 +28,11 @@ export function requestPlan(opts, call = callModelWithHeadroom) {
    per item. SWEEP_CHAIR_IMPLEMENTS=true restores 0.5.1 behaviour (the chair
    also suggests and writes each item). */
 export function itemWorker({ chair, chairProvider, roles, chairImplements }) {
-  if (chairImplements) return { id: chair, provider: chairProvider || '' };
-  return { id: roles.implementModel || 'claude-opus-5', provider: roles.implementProvider || '' };
+  // ACCEPT_SUGGESTER_EDITS overrides roles.implement.accept_suggester_edits
+  // for the child run: with chair_implements the chair's own edits must be
+  // applied even in a project that otherwise keeps implementation pinned.
+  if (chairImplements) return { id: chair, provider: chairProvider || '', env: { ACCEPT_SUGGESTER_EDITS: 'true' } };
+  return { id: roles.implementModel || 'claude-opus-5', provider: roles.implementProvider || '', env: {} };
 }
 
 export function parsePlan(raw, limit) {
@@ -84,7 +87,7 @@ async function main() {
     if (item.depends_on.every(n => outcomes[n - 1] === 'approved')) {
       const number = String(index + 1).padStart(3, '0');
       const proc = spawnSync(process.execPath, [runner], {stdio:'inherit', env:{...env,
-        GITHUB_OUTPUT:'', SUGGEST_MODEL:worker.id, SUGGEST_PROVIDER:worker.provider, GEN_NUMBER:number,
+        GITHUB_OUTPUT:'', SUGGEST_MODEL:worker.id, SUGGEST_PROVIDER:worker.provider, ...worker.env, GEN_NUMBER:number,
         SWEEP_RECORD_DIR:dir, SWEEP_TASK:item.task, SCOPE:'focused', CAMPAIGN:'true', MAX_ATTEMPTS:'2'}});
       outcome = proc.status === 0 ? 'approved' : 'rejected';
 
